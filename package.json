@@ -1,0 +1,13 @@
+{
+  "name": "glow-and-grace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Static Glow & Grace salon catalogue and WhatsApp booking draft",
+  "scripts": {
+    "check": "node scripts/check-source.cjs",
+    "test:browser": "node tests/booking-flow.cjs && node tests/cart-pricing.cjs && node tests/empty-cart.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
