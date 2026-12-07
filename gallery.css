@@ -1,0 +1,20 @@
+.salon-tour { padding-top:24px }
+.tour-grid { display:grid; gap:clamp(12px,2vw,22px); grid-template-columns:repeat(3,minmax(0,1fr)) }
+.gallery-photo { display:block; min-width:0 }
+.gallery-photo .ph { border-radius:var(--r) }
+.tour-grid .ph { aspect-ratio:3/2 }
+.tour-grid .gallery-photo { scroll-margin-top:90px }
+.gallery-photo span { display:block; margin-top:9px; font-size:.9rem }
+.gallery-photo:hover img { transform:scale(1.035) }
+.tour-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:30px }
+#gallery-viewer {
+  margin:auto; width:min(780px,94vw); max-height:94dvh; padding:16px;
+  border:1px solid var(--ln); border-radius:var(--r); background:var(--bg); color:var(--ink);
+}
+#gallery-viewer::backdrop { background:rgba(20,14,17,.72) }
+#gallery-viewer header,.gallery-controls { display:flex; align-items:center; justify-content:space-between; gap:12px }
+#gallery-viewer h2 { font-size:1.5rem }
+#gallery-viewer .ib { color:var(--ink); font-size:1.6rem }
+#gallery-viewer img { width:100%; height:min(65dvh,660px); object-fit:contain; margin:10px 0 }
+@media(max-width:900px) { .tour-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:620px) { .tour-grid { grid-template-columns:minmax(0,1fr) } }

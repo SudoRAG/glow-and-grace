@@ -1,0 +1,52 @@
+# Local photography for previews
+/images/web/
+/images/web-gallery/
+
+# Generated output and dependencies
+/outputs/
+/work/
+/dist/
+/build/
+/artifacts/
+/reports/
+*.zip
+*.7z
+*.tar
+*.tar.gz
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.cache/
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+
+# Local configuration, credentials, and signing keys
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+.ssh/
+.aws/
+credentials*.json
+secrets*.json
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
