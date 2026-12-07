@@ -236,19 +236,18 @@
 
 .home-carousel[data-dragging] {
   cursor: grabbing;
-  scroll-snap-type: none;
   user-select: none;
+}
+
+.home-carousel:is([data-dragging], [data-settling]) {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
 }
 
 .carousel-item {
   min-width: 0;
   scroll-snap-align: center;
   scroll-snap-stop: always;
-}
-
-.home-carousel[data-enhanced] .carousel-surface {
-  transform: translateY(var(--card-drop, 0px)) rotate(var(--card-tilt, 0deg));
-  transform-origin: center bottom;
 }
 
 .carousel-surface {
@@ -263,9 +262,25 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-carousel[data-enhanced] .carousel-surface {
-    translate: var(--rail-edge-pull, 0px) 0;
-    transition: border-color 180ms ease, translate 260ms cubic-bezier(.2,.85,.35,1.1);
+  .home-carousel[data-stretch-edge] > .carousel-item {
+    translate: var(--rail-stretch) 0;
+  }
+
+  .home-carousel[data-stretch-edge="start"] > .carousel-item:first-child { --stretch-anchor: left; }
+  .home-carousel[data-stretch-edge="end"] > .carousel-item:last-child { --stretch-anchor: right; }
+
+  .home-carousel[data-stretch-edge="start"] > .carousel-item:first-child,
+  .home-carousel[data-stretch-edge="end"] > .carousel-item:last-child {
+    translate: none;
+    scale: var(--rail-stretch-scale) 1;
+    transform-origin: var(--stretch-anchor) center;
+  }
+
+  /* Keep text readable as the card and its photo stretch. */
+  .home-carousel[data-stretch-edge="start"] > .carousel-item:first-child :is(.customer-quote > *, .offer-copy > *),
+  .home-carousel[data-stretch-edge="end"] > .carousel-item:last-child :is(.customer-quote > *, .offer-copy > *) {
+    scale: calc(1 / var(--rail-stretch-scale)) 1;
+    transform-origin: var(--stretch-anchor) center;
   }
 
   .home-carousel[data-dragging] .carousel-surface { transition: none; }
@@ -534,7 +549,12 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .review-deck[data-enhanced] .carousel-surface {
+    transform: translateY(var(--card-drop, 0px)) rotate(var(--card-tilt, 0deg));
+    transform-origin: center bottom;
+  }
+
   .momentum-carousel[data-enhanced] .carousel-surface {
     transform: perspective(850px)
       translateY(calc(var(--card-depth, 0) * 10px))
@@ -1590,7 +1610,7 @@
   right: 0;
   bottom: calc(100% + 9px);
   width: min(270px, calc(100vw - 36px));
-  max-height: min(62dvh, 430px);
+  max-height: min(62dvh, 430px, var(--section-menu-room, 430px));
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line);

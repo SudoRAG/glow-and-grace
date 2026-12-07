@@ -3,8 +3,12 @@ function initializeHomeCarousel(rail) {
   const surfaces = cards.map(card => card.querySelector(".carousel-surface"));
   const hasMomentum = rail.classList.contains("momentum-carousel");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
   const interval = Number(rail.dataset.interval);
   const resumeDelay = 2000;
+  const velocityWindow = 85;
+  const stretchLimit = 42;
+  const stretchCurve = 90;
   let current = -1;
   let direction = 1;
   let timer;
@@ -15,14 +19,30 @@ function initializeHomeCarousel(rail) {
   let autoStopped = false;
   let gesture = null;
   let frame;
+  let dragFrame;
+  let settleFrame;
+  let centers = [];
+  let scrollLimit = 0;
+  let edgeWidths = [];
+  let stretch = 0;
+  let skipClick = false;
 
-  const cardPosition = card => card.offsetLeft + (card.offsetWidth - rail.clientWidth) / 2;
-  const scrollLimit = () => Math.max(0, rail.scrollWidth - rail.clientWidth);
-  const clampScroll = left => Math.max(0, Math.min(scrollLimit(), left));
+  const clampScroll = left => Math.max(0, Math.min(scrollLimit, left));
   const targetCard = element => element.closest(".carousel-item");
   const focusHolding = () => rail.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
 
-  function nearestCard(left, centers) {
+  function cacheGeometry() {
+    if (!rail.isConnected || !rail.clientWidth) return;
+    const width = rail.clientWidth;
+    centers = cards.map(card => card.offsetLeft + (card.offsetWidth - width) / 2);
+    const last = cards.at(-1);
+    const padding = parseFloat(getComputedStyle(rail).paddingRight);
+    scrollLimit = Math.max(0, last.offsetLeft + last.offsetWidth + padding - width);
+    edgeWidths = [cards[0].offsetWidth, last.offsetWidth];
+    queueRefresh();
+  }
+
+  function nearestCard(left) {
     let closest = 0;
     centers.forEach((center, index) => {
       if (Math.abs(center - left) < Math.abs(centers[closest] - left)) closest = index;
@@ -34,14 +54,13 @@ function initializeHomeCarousel(rail) {
     frame = undefined;
     if (!rail.isConnected) return;
     const left = rail.scrollLeft;
-    const centers = cards.map(cardPosition);
-    const closest = nearestCard(left, centers);
+    const closest = nearestCard(left);
     if (closest !== current) {
       if (current >= 0) cards[current].removeAttribute("data-current");
       current = closest;
       cards[current].setAttribute("data-current", "");
     }
-    if (reduceMotion.matches) return;
+    if (reduceMotion.matches || !finePointer.matches) return;
     const step = centers[1] - centers[0] || 1;
     centers.forEach((center, index) => {
       const distance = Math.max(-1, Math.min(1, (center - left) / step));
@@ -60,8 +79,9 @@ function initializeHomeCarousel(rail) {
   }
 
   function showCard(index, animate = true) {
-    const card = cards[Math.max(0, Math.min(cards.length - 1, index))];
-    rail.scrollTo({ left: clampScroll(cardPosition(card)), behavior: animate && !reduceMotion.matches ? "smooth" : "instant" });
+    const target = centers[Math.max(0, Math.min(cards.length - 1, index))];
+    if (target === undefined) return;
+    rail.scrollTo({ left: clampScroll(target), behavior: animate && !reduceMotion.matches ? "smooth" : "instant" });
     queueRefresh();
   }
 
@@ -78,9 +98,9 @@ function initializeHomeCarousel(rail) {
   function schedule(delay = interval) {
     window.clearTimeout(timer);
     if (!rail.isConnected || document.querySelector("dialog[open], .dr.on, .sbx.on") || reduceMotion.matches || autoStopped || !inView || document.hidden ||
-        hoverCard || gesture || focusHolding() || rail.querySelector("details[open]") || scrollLimit() <= 1) return;
+        hoverCard || gesture || focusHolding() || rail.querySelector("details[open]") || scrollLimit <= 1) return;
     timer = window.setTimeout(() => {
-      if (rail.scrollLeft >= scrollLimit() - 1) direction = -1;
+      if (rail.scrollLeft >= scrollLimit - 1) direction = -1;
       if (rail.scrollLeft <= 1) direction = 1;
       showCard(current + direction);
       schedule();
@@ -108,17 +128,84 @@ function initializeHomeCarousel(rail) {
     schedule(resumeDelay);
   });
 
+  function setStretch(pixels) {
+    if (pixels === stretch) return;
+    stretch = pixels;
+    if (!pixels) {
+      delete rail.dataset.stretchEdge;
+      rail.style.removeProperty("--rail-stretch");
+      rail.style.removeProperty("--rail-stretch-scale");
+      return;
+    }
+    const atStart = pixels > 0;
+    const width = edgeWidths[atStart ? 0 : 1] || 1;
+    rail.dataset.stretchEdge = atStart ? "start" : "end";
+    rail.style.setProperty("--rail-stretch", `${pixels.toFixed(3)}px`);
+    rail.style.setProperty("--rail-stretch-scale", (1 + Math.abs(pixels) / width).toFixed(5));
+  }
+
+  function trackGesture() {
+    dragFrame = undefined;
+    const requested = gesture.left - (gesture.latestX - gesture.x);
+    const bounded = clampScroll(requested);
+    const overflow = bounded - requested;
+    rail.scrollLeft = bounded;
+    setStretch(reduceMotion.matches ? 0 : Math.sign(overflow) * stretchLimit * Math.abs(overflow) / (stretchCurve + Math.abs(overflow)));
+  }
+
+  function finishSettle() {
+    window.cancelAnimationFrame(settleFrame);
+    settleFrame = undefined;
+    setStretch(0);
+    delete rail.dataset.settling;
+    queueRefresh();
+  }
+
+  function settle(target) {
+    const from = rail.scrollLeft;
+    const initialStretch = stretch;
+    const distance = target - from;
+    if (reduceMotion.matches || (!initialStretch && Math.abs(distance) < 1)) {
+      rail.scrollLeft = target;
+      finishSettle();
+      return;
+    }
+    const duration = initialStretch ? 340 : Math.min(410, 190 + Math.abs(distance) * .38);
+    const started = performance.now();
+    function tick(now) {
+      const elapsed = Math.max(0, now - started);
+      const fraction = Math.min(1, elapsed / duration);
+      if (initialStretch) {
+        // A damped spring returns the edge to its resting width without opening a gap.
+        const spring = elapsed / 48;
+        setStretch(initialStretch * (1 + spring) * Math.exp(-spring));
+      } else {
+        rail.scrollLeft = from + distance * (1 - (1 - fraction) ** 3);
+      }
+      if (fraction < 1) settleFrame = window.requestAnimationFrame(tick);
+      else finishSettle();
+    }
+    settleFrame = window.requestAnimationFrame(tick);
+  }
+
   rail.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0 || scrollLimit() <= 1) return;
+    if (!event.isPrimary || event.button !== 0 || scrollLimit <= 1) return;
     window.clearTimeout(hoverTimer);
+    skipClick = false;
     const draggable = event.pointerType !== "mouse" || !event.target.closest("a, summary, button");
+    // Pick up an edge rebound at the current stretch if the visitor grabs it again.
+    const priorOverflow = stretchCurve * stretch / (stretchLimit - Math.abs(stretch));
     gesture = {
-      id: event.pointerId, x: event.clientX, y: event.clientY, left: rail.scrollLeft, index: current,
-      draggable, moving: false, edge: null, samples: [{ x: event.clientX, time: event.timeStamp }]
+      id: event.pointerId, x: event.clientX, latestX: event.clientX, y: event.clientY,
+      left: rail.scrollLeft - priorOverflow, index: nearestCard(rail.scrollLeft),
+      draggable, moving: false, samples: [{ x: event.clientX, time: event.timeStamp }]
     };
-    if (draggable && event.pointerType === "mouse") {
-      event.preventDefault();
-      rail.scrollTo({ left: gesture.left, behavior: "instant" });
+    if (draggable) {
+      window.cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+      rail.dataset.settling = "";
+      rail.scrollTo({ left: rail.scrollLeft, behavior: "instant" });
+      if (event.pointerType === "mouse") event.preventDefault();
     }
     schedule();
   });
@@ -129,54 +216,49 @@ function initializeHomeCarousel(rail) {
     if (!gesture.moving) {
       if (Math.abs(offset) < 7 || Math.abs(offset) <= Math.abs(event.clientY - gesture.y)) return;
       gesture.moving = true;
+      skipClick = true;
       rail.dataset.dragging = "";
       rail.setPointerCapture(event.pointerId);
     }
-    const next = gesture.left - offset;
-    gesture.samples = gesture.samples.filter(sample => event.timeStamp - sample.time <= 110);
+    gesture.latestX = event.clientX;
+    gesture.samples = gesture.samples.filter(sample => event.timeStamp - sample.time <= velocityWindow);
     gesture.samples.push({ x: event.clientX, time: event.timeStamp });
-    const left = clampScroll(next);
-    const overshoot = left - next;
-    gesture.edge = overshoot ? left : null;
-    rail.scrollTo({ left, behavior: "instant" });
-    if (!reduceMotion.matches) {
-      rail.style.setProperty("--rail-edge-pull", `${28 * overshoot / (64 + Math.abs(overshoot))}px`);
-    }
+    if (dragFrame === undefined) dragFrame = window.requestAnimationFrame(trackGesture);
   });
 
   function releaseCard(drag, event) {
-    const centers = cards.map(cardPosition);
-    const nearest = nearestCard(rail.scrollLeft, centers);
+    const nearest = nearestCard(rail.scrollLeft);
     if (event.type !== "pointerup") return nearest;
 
     const offset = event.clientX - drag.x;
     const snap = nearest === drag.index && Math.abs(offset) > 52 ? nearest - Math.sign(offset) : nearest;
     const sample = drag.samples.find(point => {
       const age = event.timeStamp - point.time;
-      return age > 0 && age <= 110;
+      return age > 0 && age <= velocityWindow;
     });
     const velocity = sample ? (sample.x - event.clientX) / (event.timeStamp - sample.time) : 0;
     if (reduceMotion.matches || Math.abs(velocity) < 0.35) return snap;
 
-    const projected = nearestCard(rail.scrollLeft + velocity * 210, centers);
+    const projected = nearestCard(rail.scrollLeft + velocity * 165);
     return Math.max(nearest - 2, Math.min(nearest + 2, projected));
   }
 
   function endGesture(event) {
     if (gesture?.id !== event.pointerId) return;
     const drag = gesture;
+    if (dragFrame !== undefined) {
+      window.cancelAnimationFrame(dragFrame);
+      trackGesture();
+    }
     gesture = null;
     if (drag.moving) {
       const offset = event.clientX - drag.x;
       const snap = event.type === "pointerup" && Math.abs(offset) > 52 ? drag.index - Math.sign(offset) : current;
       delete rail.dataset.dragging;
-      rail.style.removeProperty("--rail-edge-pull");
-      if (drag.edge !== null) {
-        rail.scrollTo({ left: drag.edge, behavior: "instant" });
-        queueRefresh();
-      } else {
-        showCard(hasMomentum || event.pointerType !== "mouse" ? releaseCard(drag, event) : snap);
-      }
+      const index = hasMomentum || event.pointerType !== "mouse" ? releaseCard(drag, event) : snap;
+      settle(stretch ? rail.scrollLeft : clampScroll(centers[Math.max(0, Math.min(cards.length - 1, index))]));
+    } else if (drag.draggable) {
+      settle(rail.scrollLeft);
     }
     schedule(resumeDelay);
   }
@@ -186,6 +268,11 @@ function initializeHomeCarousel(rail) {
   rail.addEventListener("lostpointercapture", event => {
     if (event.target === rail) endGesture(event);
   });
+  rail.addEventListener("click", event => {
+    if (!skipClick || event.detail === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   rail.addEventListener("scroll", queueRefresh, { passive: true });
   rail.addEventListener("wheel", () => schedule(), { passive: true });
   rail.addEventListener("toggle", () => schedule(resumeDelay), true);
@@ -210,6 +297,8 @@ function initializeHomeCarousel(rail) {
   reduceMotion.addEventListener("change", () => {
     window.clearTimeout(hoverTimer);
     hoverCard = null;
+    finishSettle();
+    cacheGeometry();
     showCard(reduceMotion.matches ? 0 : current, false);
     schedule();
   });
@@ -221,10 +310,11 @@ function initializeHomeCarousel(rail) {
     observer.observe(rail);
   }
   if ("ResizeObserver" in window) {
-    const observer = new ResizeObserver(queueRefresh);
+    const observer = new ResizeObserver(cacheGeometry);
     observer.observe(rail);
   }
   rail.dataset.enhanced = "";
+  cacheGeometry();
   showCard(reduceMotion.matches ? 0 : 1, false);
   if (rail.id === "home-offer-list") {
     window.addEventListener("hashchange", openLinkedOffer);
@@ -237,7 +327,7 @@ function initializeHomeCarousel(rail) {
     });
     openLinkedOffer();
   }
-  window.addEventListener("home-return", () => { queueRefresh(); schedule(); });
+  window.addEventListener("home-return", () => { cacheGeometry(); schedule(); });
   document.addEventListener("overlay-change", () => schedule());
   schedule();
 }

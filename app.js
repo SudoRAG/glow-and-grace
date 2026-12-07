@@ -1219,7 +1219,12 @@ function renderSidebar(){
  }).join('');
  const landingPages={Vouchers:'#/vouchers','Special Deals':'#/deals','Monthly Deals':'#/monthly-deals'};
  $('#dMB').innerHTML=NAV.map(item=>{
-  if(item.h)return link(item.t,item.h);
+  if(item.h){
+   const row=link(item.t,item.h);
+   if(item.h==='#/about')return row+link('Inside the salon','#/gallery');
+   if(item.h==='#/contact')return row+link('Appointment','#/contact#cF');
+   return row;
+  }
   if(item.cols)return branch(item.t,link('All services','#/collections/all',{all:true})+categories,{open:true});
   const landing=landingPages[item.t];
   const offers=item.t==='Vouchers'?item.c1:

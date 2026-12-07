@@ -32,6 +32,7 @@ function activateRestoredHomepage() {
 function initializeRestoredNavigation() {
   const header = document.getElementById('hd');
   const footer = document.getElementById('site-footer');
+  const cookies = document.getElementById('ck');
   const sectionControl = document.getElementById('section-control');
   const button = sectionControl.querySelector('button');
   const menu = sectionControl.querySelector('nav');
@@ -46,6 +47,26 @@ function initializeRestoredNavigation() {
   function setOpen(open) {
     menu.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
+  }
+
+  function placeSectionControl() {
+    const viewport = window.visualViewport;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? innerHeight);
+    const bottomEdge = cookies.classList.contains('on')
+      ? Math.min(viewportBottom, cookies.getBoundingClientRect().top)
+      : viewportBottom;
+    sectionControl.style.setProperty('--section-control-clearance', Math.max(0, innerHeight - bottomEdge + 12) + 'px');
+  }
+
+  function fitSectionMenu() {
+    const headerBottom = header.getBoundingClientRect().bottom;
+    const safeHeaderBottom = header.hasAttribute('data-nav-hidden')
+      ? headerBottom : Math.max(headerBottom, header.offsetHeight);
+    const ceiling = Math.max(window.visualViewport?.offsetTop ?? 0, safeHeaderBottom) + 10;
+    const room = Math.max(0, Math.floor(button.getBoundingClientRect().top - 9 - ceiling));
+    sectionControl.style.setProperty('--section-menu-room', room + 'px');
+    return room >= 60;
   }
 
   function update() {
@@ -73,11 +94,17 @@ function initializeRestoredNavigation() {
     line.hidden = end <= 0;
     line.style.setProperty('--page-scroll-fraction', String(Math.min(1, y / Math.max(1, end))));
     if (!visible) return;
+    placeSectionControl();
     const percent = Math.round(100 * y / (y + remaining));
     progress.textContent = percent + '%';
     progress.parentElement.style.setProperty('--page-progress', String(percent));
     button.setAttribute('aria-label', 'On this page, ' + percent + '%');
     if (menu.hidden) return;
+    if (!fitSectionMenu()) {
+      if (menu.contains(document.activeElement)) button.focus({preventScroll:true});
+      setOpen(false);
+      return;
+    }
     const current = sections.findLastIndex(section => section.getBoundingClientRect().top <= 170);
     links.forEach((link, index) => {
       if (index === current) link.setAttribute('aria-current','location');
@@ -111,11 +138,15 @@ function initializeRestoredNavigation() {
     setOpen(false);
     queue();
   };
-  button.addEventListener('click', () => { setOpen(menu.hidden); queue(); });
+  button.addEventListener('click', () => {
+    placeSectionControl();
+    setOpen(menu.hidden && fitSectionMenu());
+    queue();
+  });
   sectionControl.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !menu.hidden) {
       setOpen(false);
-      button.focus();
+      button.focus({preventScroll:true});
     }
   });
   document.addEventListener('click', event => {
@@ -134,6 +165,9 @@ function initializeRestoredNavigation() {
   });
   window.addEventListener('scroll', queue, {passive:true});
   window.addEventListener('resize', queue);
+  window.visualViewport?.addEventListener('resize', queue);
+  window.visualViewport?.addEventListener('scroll', queue, {passive:true});
+  header.addEventListener('transitionend', event => { if (event.target === header) queue(); });
   header.addEventListener('focusin', queue);
   header.addEventListener('focusout', queue);
   const overlay = new MutationObserver(() => {
@@ -145,7 +179,8 @@ function initializeRestoredNavigation() {
       ? {subtree:true,attributes:true,attributeFilter:['open']}
       : {attributes:true,attributeFilter:['class']});
   }
-  new ResizeObserver(queue).observe(document.body);
+  const layout = new ResizeObserver(queue);
+  [document.body, header, cookies].forEach(element => layout.observe(element));
 }
 
 function refreshRestoredNavigation(key) {

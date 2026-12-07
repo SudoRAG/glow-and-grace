@@ -86,6 +86,34 @@
 :root[data-theme=dark] :is(.btn.o:hover,.btn.w:hover) { color:var(--brand-espresso) }
 .btn.w { color:var(--brand-espresso); margin:0 }
 .ck,.cwh { background:var(--brand-espresso) }
+:root[data-theme=dark] .cwp {
+  --bg:#201b23;
+  --bg2:#302733;
+  --ln:#574457;
+  --mu:#d3c1cf;
+  --pk:#f1b9cb;
+  --pk2:#ffd5e2;
+  --wa:#64e2a1;
+  color:#fff6fa;
+  box-shadow:0 20px 48px -14px rgb(12 8 15 / .72);
+}
+:root[data-theme=dark] .cw:has(.cwp.on) { z-index:66 }
+:root[data-theme=dark] .cwp .cwh {
+  background:linear-gradient(115deg,#472a41,#302334);
+  border-bottom:1px solid var(--ln);
+  color:inherit;
+}
+:root[data-theme=dark] .cwp .cwh small { opacity:1; color:#ead4e2 }
+:root[data-theme=dark] .cwp .cwt { background:#27202b }
+:root[data-theme=dark] .cwp :is(.cwt button,.agent) { -webkit-tap-highlight-color:rgb(241 185 203 / .18) }
+:root[data-theme=dark] .cwp .cwt button.on { background:color-mix(in srgb,var(--pk) 10%,transparent) }
+:root[data-theme=dark] .cwp .cwt button:focus-visible { outline-offset:-3px }
+:root[data-theme=dark] .cwp .agent { background:var(--bg2) }
+:root[data-theme=dark] .cwp .agent:is(:hover,:focus-visible) { background:#3a2d3d; border-color:#9d758e }
+:root[data-theme=dark] .cwp .agent .av { background:#57334f; color:#ffeaf2; border:1px solid #815271 }
+:root[data-theme=dark] .cwp .fd :is(input,textarea) { background:var(--bg2) }
+:root[data-theme=dark] .cwp .fd :is(input,textarea)::placeholder { color:var(--mu); opacity:1 }
+:root[data-theme=dark] .cwp .nt[role=alert] { color:#ffaebb }
 :root[data-theme=dark] .ck button.y { color:var(--brand-espresso) }
 .mq { background:var(--brand-espresso) }
 .mq.lt { background:var(--brand-mulberry) }
@@ -168,7 +196,7 @@
 .home-section-heading { display:flex; gap:8px 22px; justify-content:space-between; align-items:center; flex-wrap:wrap }
 .deals-band,.faq-band { padding:0 }
 .vip-index .home-visit { margin-block:clamp(25px,4vw,54px) }
-.page-scroller { z-index:64; bottom:84px }
+.page-scroller { z-index:64; bottom:max(84px, var(--section-control-clearance, 0px), env(safe-area-inset-bottom)) }
 @media(min-width:981px) {
   .cw { right:24px }
   .cw:has(.cwp.on) { z-index:66 }
@@ -182,7 +210,6 @@
 .page-progress-line { z-index:65; height:3px }
 #site-footer a:hover { color:var(--brand-petal-rose) }
 #site-footer a:focus-visible { outline-color:var(--brand-champagne) }
-#section-control .page-scroller-menu { max-height:calc(100dvh - 153px); overflow:auto }
 [id].offer-details summary,[data-scroll-section],#salon-location,#cF { scroll-margin-top:82px }
 .vip-index .first-visit-popup-close { display:grid; place-items:center }
 .vip-index .home-offers .offer-card { min-width:0 }

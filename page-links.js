@@ -67,11 +67,6 @@ document.addEventListener('keydown', event => {
   }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-  const drawer = document.getElementById('dMB');
-  drawer.insertAdjacentHTML('beforeend','<a class="ml" href="#/gallery" data-x>Inside the salon</a><a class="ml" href="#/contact#cF" data-x>Appointment</a>');
-});
-
 // Use the matching backup from the attachment's own LOCAL map if a remote request fails.
 document.addEventListener('error', event => {
   const image = event.target;

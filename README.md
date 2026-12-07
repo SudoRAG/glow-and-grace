@@ -9,6 +9,7 @@ Glow & Grace is a static salon website with a service catalogue, deals, vouchers
 - Manage quantities in a cart drawer or full cart page; see original prices, promotional savings, and estimated totals.
 - Prepare a WhatsApp booking draft for the selected items. The visitor must send it, and the salon must confirm availability and the final price.
 - Use the responsive navigation and branded empty cart states. Cart contents and theme preference persist in browser storage.
+- Open the salon's WhatsApp chat panel in either light or dark theme.
 
 ## Requirements and local preview
 
